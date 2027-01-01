@@ -143,14 +143,19 @@ export const usePrice = (marketParam?: string) => {
         priceUpdateData,
       };
     },
-    refetchInterval: 5000,
+    // Every poll is an uncacheable invocation of the /api/stork route, so the
+    // interval is a direct cost driver. The market rejects prices older than
+    // ORACLE_MAX_STALENESS (60s), so 15s leaves 45s of headroom while cutting
+    // invocations to a third. Background tabs stop polling entirely - without
+    // that, a forgotten tab bills indefinitely.
+    refetchInterval: 15_000,
     enabled:
       !!provider &&
       !!priceFeedIdToAssetId &&
       !!marketContract &&
       !!pythContract,
-    staleTime: 5000,
+    staleTime: 15_000,
     refetchOnWindowFocus: true,
-    refetchIntervalInBackground: true,
+    refetchIntervalInBackground: false,
   });
 };
