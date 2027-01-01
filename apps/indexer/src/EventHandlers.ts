@@ -127,8 +127,10 @@ const accrueIndices = (
     const supplyRate = getSupplyRate(marketConfiguration, utilization);
     const borrowRate = getBorrowRate(marketConfiguration, utilization);
 
-    baseSupplyIndex += (baseSupplyIndex * supplyRate * timeElapsed) / FACTOR_SCALE_18;
-    baseBorrowIndex += (baseBorrowIndex * borrowRate * timeElapsed) / FACTOR_SCALE_18;
+    baseSupplyIndex +=
+      (baseSupplyIndex * supplyRate * timeElapsed) / FACTOR_SCALE_18;
+    baseBorrowIndex +=
+      (baseBorrowIndex * borrowRate * timeElapsed) / FACTOR_SCALE_18;
   }
 
   return { baseSupplyIndex, baseBorrowIndex };

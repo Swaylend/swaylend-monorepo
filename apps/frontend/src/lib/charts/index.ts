@@ -189,7 +189,10 @@ export const getChartData = async (): Promise<
         data.CollateralAsset.map((asset) => [asset.id, asset])
       );
 
-      const collateralByDay = new Map<string, Array<CollateralSnapshotRow | undefined>>();
+      const collateralByDay = new Map<
+        string,
+        Array<CollateralSnapshotRow | undefined>
+      >();
       for (const assetId of new Set([
         ...collateralRows.keys(),
         ...collateralSeed.keys(),

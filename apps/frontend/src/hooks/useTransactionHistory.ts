@@ -71,7 +71,10 @@ export const useTransactionHistory = (page: number) => {
 
   const select = useCallback(
     (rows: TransactionHistoryRow[]) =>
-      rows.slice((page - 1) * TX_HISTORY_PAGE_SIZE, page * TX_HISTORY_PAGE_SIZE),
+      rows.slice(
+        (page - 1) * TX_HISTORY_PAGE_SIZE,
+        page * TX_HISTORY_PAGE_SIZE
+      ),
     [page]
   );
 

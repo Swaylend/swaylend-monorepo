@@ -1,11 +1,5 @@
 import { appConfig } from '@/configs';
 import {
-  fetchDailyCloses,
-  priceOn,
-  storkAssetFor,
-  toUsd,
-} from '@/lib/prices/history';
-import {
   alignToDays,
   dayRange,
   daysBefore,
@@ -13,6 +7,12 @@ import {
   utcDayStart,
   utcToday,
 } from '@/lib/charts/series';
+import {
+  fetchDailyCloses,
+  priceOn,
+  storkAssetFor,
+  toUsd,
+} from '@/lib/prices/history';
 import { type NextRequest, NextResponse } from 'next/server';
 
 /**
@@ -229,11 +229,7 @@ export async function GET(request: NextRequest) {
         ? closes.get(baseStorkAsset)
         : undefined;
 
-      const baseByDay = alignToDays<BaseRow>(
-        data.base,
-        data.baseSeed[0],
-        days
-      );
+      const baseByDay = alignToDays<BaseRow>(data.base, data.baseSeed[0], days);
 
       const collateralRows = groupBy(
         data.collateral,

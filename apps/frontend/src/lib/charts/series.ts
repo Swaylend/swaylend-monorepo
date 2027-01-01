@@ -24,11 +24,7 @@ export const daysBefore = (date: string, days: number): string =>
 export const dayRange = (from: string, to: string): string[] => {
   const end = Date.parse(`${to}T00:00:00Z`);
   const days: string[] = [];
-  for (
-    let t = Date.parse(`${from}T00:00:00Z`);
-    t <= end;
-    t += 86_400_000
-  ) {
+  for (let t = Date.parse(`${from}T00:00:00Z`); t <= end; t += 86_400_000) {
     days.push(new Date(t).toISOString().slice(0, 10));
   }
   return days;
@@ -46,7 +42,9 @@ export const alignToDays = <T extends { blockDate: string }>(
   seed: T | undefined,
   days: string[]
 ): Array<T | undefined> => {
-  const sorted = [...rows].sort((a, b) => a.blockDate.localeCompare(b.blockDate));
+  const sorted = [...rows].sort((a, b) =>
+    a.blockDate.localeCompare(b.blockDate)
+  );
 
   let current = seed;
   let cursor = 0;
@@ -61,7 +59,10 @@ export const alignToDays = <T extends { blockDate: string }>(
 };
 
 /** Groups rows by a key, preserving order within each group. */
-export const groupBy = <T>(rows: T[], key: (row: T) => string): Map<string, T[]> => {
+export const groupBy = <T>(
+  rows: T[],
+  key: (row: T) => string
+): Map<string, T[]> => {
   const groups = new Map<string, T[]>();
   for (const row of rows) {
     const k = key(row);
