@@ -38,7 +38,14 @@ const markets: DeployedMarkets = {
     marketAddress:
       '0x657ab45a6eb98a4893a99fd104347179151e8b3828fd8f2a108cc09770d1ebae',
     tokenFactoryAddress: '',
-    graphqlUrl: 'https://indexer.hyperindex.xyz/bfc2f60/v1/graphql',
+    // Overridable so replacing the indexer is a config change rather than a
+    // code change across four repos. The previous hosted deployment
+    // (bfc2f60) was deleted in June 2026, which is what blanked the app:
+    // getMarketState, getMarketConfiguration, getCollateralAssets and
+    // getCollateralConfigurations all read from here.
+    graphqlUrl:
+      process.env.NEXT_PUBLIC_ENVIO_GRAPHQL_URL ??
+      'https://indexer.hyperindex.xyz/bfc2f60/v1/graphql',
   },
 };
 
