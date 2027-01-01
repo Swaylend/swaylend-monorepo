@@ -62,6 +62,12 @@ services:
       HASURA_GRAPHQL_NO_OF_RETRIES: "10"
       HASURA_GRAPHQL_CORS_DOMAIN: ${HASURA_GRAPHQL_CORS_DOMAIN:-*}
     mem_limit: 384m
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 1s bash -c ':> /dev/tcp/127.0.0.1/8080' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
     networks: [swaylend]
 
   indexer:
@@ -71,6 +77,10 @@ services:
     working_dir: /app/apps/indexer
     depends_on:
       postgres:
+        condition: service_healthy
+      # Without this the indexer races Hasura's startup, trackDatabase
+      # 404s, and the tables index but never become queryable.
+      hasura:
         condition: service_healthy
     environment:
       ENVIO_PG_HOST: postgres
