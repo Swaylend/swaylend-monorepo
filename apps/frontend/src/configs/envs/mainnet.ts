@@ -16,10 +16,6 @@ export function createMainnetConfig() {
       fuelOblApi: process.env.NEXT_PUBLIC_FUEL_OBL_API ?? '',
       announcementEnabled:
         process.env.NEXT_PUBLIC_ANNOUNCEMENT_ENABLED === 'true',
-      sentioApi: process.env.NEXT_PUBLIC_SENTIO_API_URL ?? '',
-      sentioApiKey: process.env.NEXT_PUBLIC_SENTIO_API_KEY ?? '',
-      sentioProcessorVersion:
-        process.env.NEXT_PUBLIC_SENTIO_PROCESSOR_VERSION ?? '',
     },
     baseAssetId:
       '0xf8f8b6283d7fa5b672b530cbb84fcccb4ff8dc40f8176ef4544ddb1f1952ad07',

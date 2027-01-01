@@ -1,50 +1,20 @@
-import { appConfig } from '@/configs';
 import { useAccount } from '@fuels/react';
 import { useQuery } from '@tanstack/react-query';
-import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
 
-dayjs.extend(utc);
+/**
+ * Daily USD history of the connected user's position.
+ *
+ * This used to issue a Sentio ClickHouse query directly from the browser.
+ * Sentio is gone, and the replacement needs both the Envio indexer and the
+ * Stork credential, so the query lives in `/api/user-history` and this hook
+ * just fetches it.
+ */
 
-type Row = {
-  timestampUnix: number;
-  suppliedAmountUsd: number;
-  borrowedAmountUsd: number;
-  collateralAmountUsd: number;
-};
-
-const userHistoryQuery = (account: string) => {
-  const poolAddress =
-    '0x657ab45a6eb98a4893a99fd104347179151e8b3828fd8f2a108cc09770d1ebae';
-  return `
-        WITH bps AS (
-            SELECT 
-                MAX(borrowedAmountUsd) as borrowedAmountUsd,
-                MIN(suppliedAmountUsd) as suppliedAmountUsd,
-                MAX(toUnixTimestamp(timestamp)) as timestampUnix,
-                DATE(timestamp) AS day
-            FROM BasePositionSnapshot_raw
-            WHERE chainId = ${appConfig.env === 'testnet' ? 0 : 9889}
-                AND poolAddress = '${poolAddress}'
-                AND userAddress = lower('${account}')
-                AND __timestamp__ >= toDate(DATE_SUB(NOW(), INTERVAL 6 DAY))
-            GROUP BY DATE(timestamp)
-        ),
-        cps AS (
-            SELECT MAX(collateralAmountUsd) as collateralAmountUsd,
-            MAX(toUnixTimestamp(timestamp)) as timestampUnix,
-            DATE(timestamp) AS day
-                FROM CollateralPositionSnapshot_raw
-                WHERE chainId = ${appConfig.env === 'testnet' ? 0 : 9889}
-                    AND poolAddress = '${poolAddress}'
-                    AND userAddress = lower('${account}')
-                    AND __timestamp__ >= toDate(DATE_SUB(NOW(), INTERVAL 6 DAY))
-                GROUP BY DATE(timestamp)   
-        )
-        SELECT 
-            *
-        FROM bps
-        LEFT JOIN cps ON bps.day = cps.day`;
+export type UserHistoryPoint = {
+  timestamp: number;
+  suppliedValueUsd: number;
+  borrowedValueUsd: number;
+  collateralValueUsd: number;
 };
 
 export const useUserHistory = () => {
@@ -52,42 +22,24 @@ export const useUserHistory = () => {
 
   return useQuery({
     queryKey: ['userHistory', account],
-    queryFn: async () => {
-      if (!account) return null;
+    queryFn: async (): Promise<UserHistoryPoint[]> => {
+      // Unreachable while `enabled` is false, but an empty series rather than
+      // null keeps the hook's type aligned with what `UserHistoryChart` takes.
+      if (!account) return [];
 
-      const response = await fetch(appConfig.client.sentioApi, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'api-key': appConfig.client.sentioApiKey,
-        },
-        body: JSON.stringify({
-          sqlQuery: {
-            sql: userHistoryQuery(account),
-          },
-          version: appConfig.client.sentioProcessorVersion,
-        }),
-      });
+      const response = await fetch(
+        `/api/user-history?account=${encodeURIComponent(account)}`
+      );
 
       if (!response.ok) {
         throw new Error('Failed to fetch user history.');
       }
 
-      const data = await response.json();
-
-      if (!data.result) {
-        throw new Error('Failed to fetch user history.');
-      }
-
-      const userHistory = data.result.rows.map((row: Row) => ({
-        timestamp: row.timestampUnix - 7200,
-        suppliedValueUsd: Number(row.suppliedAmountUsd ?? 0).toFixed(2),
-        borrowedValueUsd: Number(row.borrowedAmountUsd ?? 0).toFixed(2),
-        collateralValueUsd: Number(row.collateralAmountUsd ?? 0).toFixed(2),
-      }));
-
-      return userHistory;
+      return (await response.json()) as UserHistoryPoint[];
     },
     enabled: !!account,
+    // The series is one point per UTC day, so there is nothing to gain from
+    // refetching it on every focus.
+    staleTime: 5 * 60_000,
   });
 };
