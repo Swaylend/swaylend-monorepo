@@ -88,7 +88,11 @@ services:
       ENVIO_PG_USER: ${ENVIO_PG_USER}
       ENVIO_PG_PASSWORD: ${ENVIO_PG_PASSWORD}
       ENVIO_PG_DATABASE: ${ENVIO_PG_DATABASE}
-      HASURA_GRAPHQL_ENDPOINT: http://hasura:8080
+      # Must include the /v1/metadata path - envio posts metadata
+      # operations straight at this URL (Env.res.js defaults it to
+      # http://localhost:8080/v1/metadata). Without the path every
+      # call 404s and the tables never become queryable.
+      HASURA_GRAPHQL_ENDPOINT: http://hasura:8080/v1/metadata
       HASURA_GRAPHQL_ADMIN_SECRET: ${HASURA_GRAPHQL_ADMIN_SECRET}
       HASURA_EXTERNAL_PORT: "8080"
       ENVIO_PG_PUBLIC_SCHEMA: public
