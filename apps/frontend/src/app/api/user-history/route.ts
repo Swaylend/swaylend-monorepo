@@ -147,9 +147,23 @@ export async function GET(request: NextRequest) {
   const from = daysBefore(today, HISTORY_WINDOW_DAYS);
   const days = dayRange(from, today);
 
+  // Testnet has no indexer deployment and its markets carry an empty
+  // graphqlUrl; fetching that throws `Failed to parse URL from `, which reads
+  // like a bug rather than a missing deployment.
+  const markets = Object.values(appConfig.markets).filter(
+    (market) => market.graphqlUrl
+  );
+
+  if (markets.length === 0) {
+    return NextResponse.json(
+      { error: 'No indexer is configured for this environment' },
+      { status: 503 }
+    );
+  }
+
   try {
     const fetched = await Promise.all(
-      Object.values(appConfig.markets).map(async (market) => {
+      markets.map(async (market) => {
         const response = await fetch(market.graphqlUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

@@ -110,7 +110,18 @@ export const getChartData = async (): Promise<
   const days = dayRange(from, today);
 
   try {
-    const marketEntries = Object.entries(appConfig.markets);
+    // Testnet has no indexer deployment, so its markets carry an empty
+    // graphqlUrl. Fetching that throws `Failed to parse URL from `, which is
+    // an unhelpful way to say "not configured here".
+    const marketEntries = Object.entries(appConfig.markets).filter(
+      ([key, market]) => {
+        if (market.graphqlUrl) return true;
+        console.warn(`[charts] ${key}: no indexer configured - skipping`);
+        return false;
+      }
+    );
+
+    if (marketEntries.length === 0) return undefined;
 
     const fetched = await Promise.all(
       marketEntries.map(async ([key, market]) => {
