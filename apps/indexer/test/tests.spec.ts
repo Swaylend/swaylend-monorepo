@@ -437,6 +437,8 @@ describe('Market contract event tests', () => {
         amount: BigInt(100),
         actionType: 'Supply',
         timestamp: mockUserSupplyCollateralEvent.block.time,
+        transactionHash: mockUserSupplyCollateralEvent.transaction.id,
+        blockNumber: mockUserSupplyCollateralEvent.block.height,
       };
 
       // Getting the entity from the mock database
@@ -489,6 +491,8 @@ describe('Market contract event tests', () => {
         amount: BigInt(77),
         actionType: 'Withdraw',
         timestamp: mockUserWithdrawCollateralEvent.block.time,
+        transactionHash: mockUserWithdrawCollateralEvent.transaction.id,
+        blockNumber: mockUserWithdrawCollateralEvent.block.height,
       };
 
       // Getting the entity from the mock database
@@ -567,6 +571,8 @@ describe('Market contract event tests', () => {
         actionType: 'Supply',
         amount: BigInt(66),
         timestamp: mockUserSupplyBaseEvent.block.time,
+        transactionHash: mockUserSupplyBaseEvent.transaction.id,
+        blockNumber: mockUserSupplyBaseEvent.block.height,
         user_id: userAddress,
       };
 
@@ -584,6 +590,8 @@ describe('Market contract event tests', () => {
         actionType: 'Repay',
         amount: BigInt(33),
         timestamp: mockUserSupplyBaseEvent.block.time,
+        transactionHash: mockUserSupplyBaseEvent.transaction.id,
+        blockNumber: mockUserSupplyBaseEvent.block.height,
         user_id: userAddress,
       };
 
@@ -617,6 +625,8 @@ describe('Market contract event tests', () => {
         actionType: 'Withdraw',
         amount: BigInt(55),
         timestamp: mockUserWithdrawBaseEvent.block.time,
+        transactionHash: mockUserWithdrawBaseEvent.transaction.id,
+        blockNumber: mockUserWithdrawBaseEvent.block.height,
         user_id: userAddress,
       };
 
@@ -634,6 +644,8 @@ describe('Market contract event tests', () => {
         actionType: 'Borrow',
         amount: BigInt(44),
         timestamp: mockUserWithdrawBaseEvent.block.time,
+        transactionHash: mockUserWithdrawBaseEvent.transaction.id,
+        blockNumber: mockUserWithdrawBaseEvent.block.height,
         user_id: userAddress,
       };
 
@@ -728,6 +740,8 @@ describe('Market contract event tests', () => {
         totalBaseValue: BigInt(222),
         decimals: 1,
         timestamp: mockLiquidationEvent.block.time,
+        transactionHash: mockLiquidationEvent.transaction.id,
+        blockNumber: mockLiquidationEvent.block.height,
       };
 
       // Getting the entity from the mock database
@@ -828,6 +842,8 @@ describe('Market contract event tests', () => {
         seizeValue: BigInt(333),
         decimals: 3,
         timestamp: mockAbsorbCollateralEvent.block.time,
+        transactionHash: mockAbsorbCollateralEvent.transaction.id,
+        blockNumber: mockAbsorbCollateralEvent.block.height,
       };
 
       // Getting the entity from the mock database
@@ -901,6 +917,8 @@ describe('Market contract event tests', () => {
         amount: BigInt(100),
         price: BigInt(333),
         timestamp: mockBuyCollateralEvent.block.time,
+        transactionHash: mockBuyCollateralEvent.transaction.id,
+        blockNumber: mockBuyCollateralEvent.block.height,
       };
 
       // Getting the entity from the mock database
@@ -986,6 +1004,8 @@ describe('Market contract event tests', () => {
         amount: BigInt(100),
         price: BigInt(333),
         timestamp: mockBuyCollateralEvent.block.time,
+        transactionHash: mockBuyCollateralEvent.transaction.id,
+        blockNumber: mockBuyCollateralEvent.block.height,
       };
 
       // Getting the entity from the mock database
@@ -1044,6 +1064,8 @@ describe('Market contract event tests', () => {
         amount: BigInt(111),
         price: BigInt(444),
         timestamp: mockBuyCollateralEvent.block.time,
+        transactionHash: mockBuyCollateralEvent.transaction.id,
+        blockNumber: mockBuyCollateralEvent.block.height,
       };
 
       // Getting the entity from the mock database

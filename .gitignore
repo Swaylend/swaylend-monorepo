@@ -6,3 +6,6 @@ dist
 .env
 .DS_Store
 out
+
+# self-host secrets
+apps/indexer/selfhost/.env

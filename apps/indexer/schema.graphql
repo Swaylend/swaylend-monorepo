@@ -104,6 +104,8 @@ type UserCollateralEvent {
   amount: BigInt!
   actionType: CollateralActionType!
   timestamp: Int!
+  transactionHash: String!
+  blockNumber: Int!
 }
 
 enum BaseActionType {
@@ -120,6 +122,8 @@ type UserBaseEvent {
   amount: BigInt!
   actionType: BaseActionType!
   timestamp: Int!
+  transactionHash: String!
+  blockNumber: Int!
 }
 
 # Liquidation Events
@@ -133,6 +137,8 @@ type LiquidationEvent {
   totalBaseValue: BigInt!
   decimals: Int!
   timestamp: Int!
+  transactionHash: String!
+  blockNumber: Int!
 }
 
 # Absorb Collateral Events
@@ -144,6 +150,8 @@ type AbsorbCollateralEvent {
   seizeValue: BigInt!
   decimals: Int!
   timestamp: Int!
+  transactionHash: String!
+  blockNumber: Int!
 }
 
 # Buy Collateral Events
@@ -155,6 +163,8 @@ type BuyCollateralEvent {
   amount: BigInt!
   price: BigInt!
   timestamp: Int!
+  transactionHash: String!
+  blockNumber: Int!
 }
 
 # Reserves Withdrawn Events
@@ -164,4 +174,76 @@ type ReservesWithdrawnEvent {
   caller: String!
   amount: BigInt!
   timestamp: Int!
+}
+####################################
+# Running aggregates for snapshots #
+####################################
+
+# Live (non-historical) total amount of a collateral asset held by the market.
+# Equals the sum of every UserCollateral.amount for that asset.
+# Exists because Envio handlers cannot aggregate over an entity set; this is the
+# running total that CollateralPoolSnapshot is written from.
+type CollateralPool {
+  id: ID! # `{chainId}_{market}_{assetId}`
+  market: String!
+  collateralAsset: String!
+  totalAmount: BigInt!
+}
+
+###############################
+# Daily snapshots (analytics) #
+###############################
+#
+# Raw on-chain amounts only - no USD, no prices. USD is applied downstream at
+# query time. Rows are upserted on every relevant event, so each row holds the
+# last state seen on that UTC day (last-write-wins per day).
+#
+# Scaling conventions:
+#   * token amounts  -> raw units of that token (its own `decimals`)
+#   * supplyApr / borrowApr / utilization -> fraction scaled by 1e18,
+#     i.e. 1e18 == 100%, 5e16 == 5%
+
+# Market-wide base asset state, one row per market per UTC day.
+type MarketSnapshot {
+  id: ID! # `{chainId}_{market}_{YYYY-MM-DD}`
+  blockDate: String! # YYYY-MM-DD (UTC)
+  timestamp: Int!
+  market: String!
+  totalSupplyBase: BigInt! # present value, raw base token units
+  totalBorrowBase: BigInt! # present value, raw base token units
+  supplyApr: BigInt! # fraction scaled by 1e18
+  borrowApr: BigInt! # fraction scaled by 1e18
+  utilization: BigInt! # fraction scaled by 1e18
+}
+
+# Total amount of one collateral asset held by the market, per UTC day.
+type CollateralPoolSnapshot {
+  id: ID! # `{chainId}_{market}_{assetId}_{YYYY-MM-DD}`
+  blockDate: String! # YYYY-MM-DD (UTC)
+  timestamp: Int!
+  market: String!
+  collateralAsset: String!
+  totalAmount: BigInt! # raw collateral token units
+}
+
+# One user's base asset position, per UTC day.
+type BasePositionSnapshot {
+  id: ID! # `{chainId}_{market}_{user}_{YYYY-MM-DD}`
+  blockDate: String! # YYYY-MM-DD (UTC)
+  timestamp: Int!
+  user: String!
+  market: String!
+  suppliedAmount: BigInt! # present value, raw base token units (0 when borrowing)
+  borrowedAmount: BigInt! # present value, raw base token units (0 when supplying)
+}
+
+# One user's collateral position in one asset, per UTC day.
+type CollateralPositionSnapshot {
+  id: ID! # `{chainId}_{market}_{user}_{assetId}_{YYYY-MM-DD}`
+  blockDate: String! # YYYY-MM-DD (UTC)
+  timestamp: Int!
+  user: String!
+  market: String!
+  collateralAsset: String!
+  amount: BigInt! # raw collateral token units
 }

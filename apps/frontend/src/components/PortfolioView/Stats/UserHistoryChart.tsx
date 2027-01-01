@@ -32,14 +32,14 @@ export const UserHistoryChart = ({
   chartData: Row[] | undefined;
   lastRow: any | undefined;
 }) => {
-  if (!chartData || chartData.length === 0) {
-    return (
-      <div className="w-full text-center py-4">No chart data available</div>
-    );
-  }
-
+  // `useMemo` must run before the empty-data early return below: React
+  // requires the same hooks on every render, and this component goes from
+  // `chartData === undefined` (no hook) to a populated array (hook) as the
+  // query resolves, which would otherwise throw "rendered more hooks than
+  // during the previous render".
   const updatedChartData = useMemo(() => {
-    if (!lastRow || chartData.length === 0) return chartData;
+    if (!chartData || chartData.length === 0) return chartData;
+    if (!lastRow) return chartData;
 
     const {
       collateralAmountUsd: collateralValueUsd,
@@ -57,6 +57,12 @@ export const UserHistoryChart = ({
 
     return newChartData;
   }, [lastRow, chartData]);
+
+  if (!updatedChartData || updatedChartData.length === 0) {
+    return (
+      <div className="w-full text-center py-4">No chart data available</div>
+    );
+  }
 
   const chartConfig = {
     suppliedValueUsd: {

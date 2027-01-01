@@ -75,10 +75,22 @@ export async function GET(request: NextRequest) {
     // Pass the body through as raw text. Parsing and re-serialising here would
     // round Stork's nanosecond timestamps, which exceed Number.MAX_SAFE_INTEGER
     // and are part of the message the on-chain signature covers.
+    //
+    // Cache briefly at the edge. Without this every client poll is its own
+    // function invocation; with it, concurrent visitors collapse onto one
+    // upstream call. The budget is the market's ORACLE_MAX_STALENESS (60s):
+    // 3s fresh + 5s stale-while-revalidate, on top of the client's 15s poll,
+    // keeps the worst-case signed price well inside that window. `max-age=0`
+    // keeps browsers from holding their own copy.
     return new NextResponse(await upstream.text(), {
       headers: {
         'Content-Type': 'application/json',
-        'Cache-Control': 'no-store',
+        'Cache-Control':
+          'public, max-age=0, s-maxage=3, stale-while-revalidate=5',
+        // `dynamic = 'force-dynamic'` above makes Next default to no-store;
+        // this header is read by Vercel's CDN directly, so the edge still
+        // caches even if Next rewrites Cache-Control.
+        'Vercel-CDN-Cache-Control': 'max-age=3, stale-while-revalidate=5',
       },
     });
   } catch {
