@@ -1,0 +1,107 @@
+# Self-hosted Swaylend mainnet USDC indexer.
+#
+# Runs alongside unrelated services on a shared 2 vCPU / 3.8 GB host, so
+# every service is memory-capped and bound to loopback. The caps matter:
+# without them a backfill spike gets the other tenant OOM-killed.
+#
+# The indexer runs in a Node 20 container because the host is on Node 18
+# and upgrading it would disturb the other tenant.
+
+services:
+  postgres:
+    image: postgres:17.5
+    container_name: swaylend-postgres
+    restart: unless-stopped
+    # Loopback only. Nothing here should be reachable from the internet;
+    # public access is terminated by the reverse proxy in front of Hasura.
+    ports:
+      - "127.0.0.1:${ENVIO_PG_PORT:-5433}:5432"
+    environment:
+      POSTGRES_USER: ${ENVIO_PG_USER}
+      POSTGRES_PASSWORD: ${ENVIO_PG_PASSWORD}
+      POSTGRES_DB: ${ENVIO_PG_DATABASE}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    # shared_buffers is deliberately well under the cap; the rest of the
+    # budget goes to work_mem and the OS page cache during backfill.
+    command: >
+      postgres
+      -c shared_buffers=192MB
+      -c max_connections=50
+      -c work_mem=8MB
+      -c maintenance_work_mem=128MB
+      -c synchronous_commit=off
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${ENVIO_PG_USER} -d ${ENVIO_PG_DATABASE}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [swaylend]
+
+  hasura:
+    image: hasura/graphql-engine:v2.43.0
+    container_name: swaylend-hasura
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${HASURA_EXTERNAL_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      HASURA_GRAPHQL_DATABASE_URL: postgres://${ENVIO_PG_USER}:${ENVIO_PG_PASSWORD}@postgres:5432/${ENVIO_PG_DATABASE}
+      HASURA_GRAPHQL_ADMIN_SECRET: ${HASURA_GRAPHQL_ADMIN_SECRET}
+      # The frontend queries anonymously from browsers, so the public role
+      # stays - but the console is off and log types are trimmed, unlike
+      # the dev compose envio generates.
+      HASURA_GRAPHQL_UNAUTHORIZED_ROLE: public
+      HASURA_GRAPHQL_ENABLE_CONSOLE: "false"
+      HASURA_GRAPHQL_DEV_MODE: "false"
+      HASURA_GRAPHQL_ENABLED_LOG_TYPES: startup, http-log, webhook-log, websocket-log
+      HASURA_GRAPHQL_STRINGIFY_NUMERIC_TYPES: "true"
+      HASURA_GRAPHQL_NO_OF_RETRIES: "10"
+      HASURA_GRAPHQL_CORS_DOMAIN: ${HASURA_GRAPHQL_CORS_DOMAIN:-*}
+    mem_limit: 384m
+    networks: [swaylend]
+
+  indexer:
+    image: node:20-bookworm-slim
+    container_name: swaylend-indexer
+    restart: unless-stopped
+    working_dir: /app/apps/indexer
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ENVIO_PG_HOST: postgres
+      ENVIO_PG_PORT: "5432"
+      ENVIO_PG_USER: ${ENVIO_PG_USER}
+      ENVIO_PG_PASSWORD: ${ENVIO_PG_PASSWORD}
+      ENVIO_PG_DATABASE: ${ENVIO_PG_DATABASE}
+      HASURA_GRAPHQL_ENDPOINT: http://hasura:8080
+      HASURA_GRAPHQL_ADMIN_SECRET: ${HASURA_GRAPHQL_ADMIN_SECRET}
+      HASURA_EXTERNAL_PORT: "8080"
+      ENVIO_PG_PUBLIC_SCHEMA: public
+      TUI_OFF: "true"
+      LOG_LEVEL: info
+    volumes:
+      - repo:/app
+      - pnpm_store:/pnpm-store
+    mem_limit: 1152m
+    entrypoint: ["/bin/sh", "-lc", "exec ./selfhost/run-indexer.sh"]
+    networks: [swaylend]
+
+volumes:
+  db_data:
+  repo:
+    # Bind-mounted from the host clone; see selfhost/README.md
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${REPO_PATH:?set REPO_PATH to the checkout on the host}
+  pnpm_store:
+
+networks:
+  swaylend:
+    name: swaylend_indexer
