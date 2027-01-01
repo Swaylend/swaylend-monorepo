@@ -101,7 +101,7 @@ export const History = () => {
             <>{SkeletonRow}</>
           ) : (
             <>
-              {totalTransactionCount > 0 ? (
+              {(totalTransactionCount ?? 0) > 0 ? (
                 <>
                   {transactionHistory?.map((tx: any) => (
                     <TableRow key={tx.id}>
@@ -143,9 +143,6 @@ export const History = () => {
                       <TableCell>
                         <div className="flex gap-x-2 items-center">
                           <span className="text-lavender font-medium">
-                            $ {tx.amountUsd}
-                          </span>
-                          <span>
                             {Number.parseFloat(tx.amount).toFixed(2)} {tx.token}
                           </span>
                         </div>

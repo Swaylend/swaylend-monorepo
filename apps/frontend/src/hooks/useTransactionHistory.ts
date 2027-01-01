@@ -1,95 +1,82 @@
 import { appConfig } from '@/configs';
+import {
+  type UserTransactionEvent,
+  getUserTransactions,
+} from '@/lib/queries/getUserTransactions';
 import { useAccount } from '@fuels/react';
 import { useQuery } from '@tanstack/react-query';
-import BigNumber from 'bignumber.js';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
+import { useCallback } from 'react';
 
 dayjs.extend(utc);
 
-type Row = {
+export const TX_HISTORY_PAGE_SIZE = 10;
+
+export type TransactionHistoryRow = {
   id: string;
-  poolAddress: string;
-  timestamp: number;
+  market: string;
+  date: string;
   transactionHash: string;
-  tokenAddress: string;
+  token: string;
   amount: string;
-  amountUsd: string;
   eventType: string;
 };
 
-export const TX_HISTORY_PAGE_SIZE = 10;
+const toRow = (event: UserTransactionEvent): TransactionHistoryRow => ({
+  id: event.id,
+  market: event.market,
+  date: dayjs.unix(event.timestamp).utc().format('DD/MM/YYYY HH:mm:ss'),
+  transactionHash: event.transactionHash,
+  token: event.token,
+  amount: event.amount,
+  eventType: event.eventType,
+});
 
-const transactionHistoryQuery = (
-  account: string,
-  page: number,
-  pageSize: number
-) => {
-  return `
-        SELECT 
-            id, 
-            timestamp, 
-            toDateTime(timestamp) as date, 
-            poolAddress, 
-            transactionHash, 
-            tokenAddress, 
-            amountNormalized as amount, 
-            amountUsd,
-            eventType
-        FROM EventEntity 
-        WHERE userAddress = lower('${account}')
-        AND amountUsd > 0
-        ORDER BY timestamp DESC, id
-        LIMIT ${pageSize}
-        OFFSET ${(page - 1) * pageSize}
-    `;
-};
+/**
+ * Shared query options so `useTransactionHistory` and `useTotalTransactionCount`
+ * hit the same react-query cache entry (one network round trip, consistent
+ * count and rows) and only differ in how they `select` from it.
+ *
+ * The page slice happens client-side: the list interleaves two Envio entities
+ * across every configured market, which no single GraphQL `offset` can express.
+ */
+export const userTransactionEventsQueryOptions = (
+  account: string | null | undefined
+) => ({
+  queryKey: ['userTransactionEvents', account] as const,
+  queryFn: async (): Promise<TransactionHistoryRow[]> => {
+    if (!account) return [];
+
+    const perMarket = await Promise.all(
+      Object.keys(appConfig.markets).map((market) =>
+        getUserTransactions(account, market)
+      )
+    );
+
+    return perMarket
+      .flat()
+      .sort((a, b) =>
+        a.timestamp === b.timestamp
+          ? b.id.localeCompare(a.id)
+          : b.timestamp - a.timestamp
+      )
+      .map(toRow);
+  },
+  enabled: !!account,
+});
 
 export const useTransactionHistory = (page: number) => {
   const { account } = useAccount();
 
+  const select = useCallback(
+    (rows: TransactionHistoryRow[]) =>
+      rows.slice((page - 1) * TX_HISTORY_PAGE_SIZE, page * TX_HISTORY_PAGE_SIZE),
+    [page]
+  );
+
   return useQuery({
-    queryKey: ['transactionHistory', account, page],
-    queryFn: async () => {
-      if (!account) return null;
-
-      const response = await fetch(appConfig.client.sentioApi, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'api-key': appConfig.client.sentioApiKey,
-        },
-        body: JSON.stringify({
-          sqlQuery: {
-            sql: transactionHistoryQuery(account, page, TX_HISTORY_PAGE_SIZE),
-          },
-          version: appConfig.client.sentioProcessorVersion,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to fetch transaction history.');
-      }
-
-      const data = await response.json();
-
-      if (!data.result) {
-        throw new Error('Failed to fetch transaction history.');
-      }
-
-      const transactionHistory = data.result.rows.map((row: Row) => ({
-        id: row.id,
-        market: appConfig.marketAddressToBaseAssetName[row.poolAddress],
-        date: dayjs.unix(row.timestamp).utc().format('DD/MM/YYYY HH:mm:ss'),
-        transactionHash: row.transactionHash,
-        token: appConfig.assets[row.tokenAddress],
-        amount: BigNumber(row.amount).toFixed(),
-        amountUsd: BigNumber(row.amountUsd).toFixed(2),
-        eventType: row.eventType,
-      }));
-
-      return transactionHistory;
-    },
-    enabled: !!account,
+    ...userTransactionEventsQueryOptions(account),
+    select,
   });
 };
